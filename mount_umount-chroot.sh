@@ -365,10 +365,17 @@ configurar_perfil_root() {
     # Crear directorio root si no existe
     mkdir -p "$chroot_path/root" 2>/dev/null || true
 
-    # Copiar archivos ocultos de skel si existen
-    if ls "$chroot_path/etc/skel/".??* 1> /dev/null 2>&1; then
-        cp -a "$chroot_path/etc/skel/".??* "$chroot_path/root/" 2>/dev/null || \
-            info "No se pudieron copiar archivos de /etc/skel"
+    # Copiar archivos ocultos de skel solo si no existen en /root
+    if [ -d "$chroot_path/etc/skel" ]; then
+        for archivo in "$chroot_path/etc/skel"/.??*; do
+            [ -e "$archivo" ] || [ -L "$archivo" ] || continue
+            destino="$chroot_path/root/$(basename "$archivo")"
+
+            if [ ! -e "$destino" ] && [ ! -L "$destino" ]; then
+                cp -a "$archivo" "$destino" 2>/dev/null || \
+                    advertencia "No se pudo copiar $(basename "$archivo") a /root"
+            fi
+        done
     fi
 
     # Configurar PS1 en .bashrc si no está configurado
